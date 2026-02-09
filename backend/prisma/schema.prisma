@@ -1,0 +1,174 @@
+// Prisma Schema for PL/SQL Learning Game
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  username      String    @unique @db.VarChar(50)
+  email         String    @unique @db.VarChar(255)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  level         Int       @default(1)
+  totalScore    Int       @default(0) @map("total_score")
+  currentStreak Int       @default(0) @map("current_streak")
+  longestStreak Int       @default(0) @map("longest_streak")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  challenges    UserChallenge[]
+  quizAttempts  UserQuizAttempt[]
+  achievements  UserAchievement[]
+
+  @@map("users")
+}
+
+model Story {
+  id            String    @id @default(uuid())
+  title         String    @db.VarChar(255)
+  description   String    @db.Text
+  coverImage    String?   @map("cover_image") @db.VarChar(255)
+  totalChapters Int       @default(1) @map("total_chapters")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  challenges    Challenge[]
+
+  @@map("stories")
+}
+
+model Challenge {
+  id            String    @id @default(uuid())
+  title         String    @db.VarChar(255)
+  description   String    @db.Text
+  instructions  String    @db.Text
+  difficulty    String    @db.VarChar(20)
+  category      String    @db.VarChar(50)
+  points        Int
+  starterCode   String?   @map("starter_code") @db.Text
+  solutionCode  String    @map("solution_code") @db.Text
+  testCases     Json      @map("test_cases")
+  hints         Json?
+  levelRequired Int       @default(1) @map("level_required")
+  
+  // Storyline fields
+  storyId       String?   @map("story_id")
+  storyChapter  Int?      @default(1) @map("story_chapter")
+  storyContext  String?   @map("story_context") @db.Text
+  storyNarrative String?  @map("story_narrative") @db.Text
+  
+  // NPC/Quest fields (SQL Island style)
+  npcName       String?   @map("npc_name") @db.VarChar(100)
+  npcAvatar     String?   @map("npc_avatar") @db.VarChar(10)
+  npcRole       String?   @map("npc_role") @db.VarChar(100)
+  npcDialogue   String?   @map("npc_dialogue") @db.Text
+  locationName  String?   @map("location_name") @db.VarChar(100)
+  locationIcon  String?   @map("location_icon") @db.VarChar(10)
+  questObjective String?  @map("quest_objective") @db.Text
+  successMessage String?  @map("success_message") @db.Text
+  queryResultData Json?   @map("query_result_data")
+  
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  story         Story?    @relation(fields: [storyId], references: [id], onDelete: SetNull)
+  userChallenges UserChallenge[]
+
+  @@map("challenges")
+}
+
+model UserChallenge {
+  id            String     @id @default(uuid())
+  userId        String     @map("user_id")
+  challengeId   String     @map("challenge_id")
+  completed     Boolean    @default(false)
+  score         Int        @default(0)
+  attempts      Int        @default(0)
+  bestTime      Int?       @map("best_time")
+  codeSubmitted String?    @map("code_submitted") @db.Text
+  completedAt   DateTime?  @map("completed_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@map("user_challenges")
+}
+
+model Quiz {
+  id          String    @id @default(uuid())
+  title       String    @db.VarChar(255)
+  description String?   @db.Text
+  difficulty  String    @db.VarChar(20)
+  category    String    @db.VarChar(50)
+  timeLimit   Int?      @map("time_limit")
+  points      Int
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  questions  QuizQuestion[]
+  attempts   UserQuizAttempt[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String   @id @default(uuid())
+  quizId        String   @map("quiz_id")
+  question      String   @db.Text
+  questionType  String   @map("question_type") @db.VarChar(50)
+  options       Json?
+  correctAnswer String   @map("correct_answer")
+  explanation   String?  @db.Text
+  orderIndex    Int      @map("order_index")
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_questions")
+}
+
+model UserQuizAttempt {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  quizId         String   @map("quiz_id")
+  score          Int
+  totalQuestions Int      @map("total_questions")
+  correctAnswers Int      @map("correct_answers")
+  answers        Json
+  completedAt    DateTime @default(now()) @map("completed_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@map("user_quiz_attempts")
+}
+
+model Achievement {
+  id           String   @id @default(uuid())
+  name         String   @db.VarChar(255)
+  description  String   @db.Text
+  icon         String?  @db.VarChar(100)
+  pointsReward Int      @default(0) @map("points_reward")
+  criteria     Json
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id           String     @id @default(uuid())
+  userId       String     @map("user_id")
+  achievementId String    @map("achievement_id")
+  unlockedAt   DateTime   @default(now()) @map("unlocked_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}

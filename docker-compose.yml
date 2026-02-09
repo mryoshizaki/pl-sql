@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: plsql-game-db
+    environment:
+      POSTGRES_USER: plsql_user
+      POSTGRES_PASSWORD: plsql_password
+      POSTGRES_DB: plsql_game
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plsql_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - plsql-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: plsql-game-backend
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://plsql_user:plsql_password@postgres:5432/plsql_game
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-in-production}
+      PORT: 5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Remove volume mounts for production - use built image
+    # volumes:
+    #   - ./backend:/app
+    #   - /app/node_modules
+    networks:
+      - plsql-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: plsql-game-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - plsql-network
+    restart: unless-stopped
+
+networks:
+  plsql-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
